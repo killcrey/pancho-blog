@@ -3,41 +3,33 @@ import Link from "next/link";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-10 border-b border-border bg-bg">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="group flex items-center gap-3">
+    <>
+      <header className="mast">
+        <Link href="/" aria-label="Home">
           <Image
             src="/panchosspacelogo.png"
             alt="The Invisible Panchos logo"
-            width={32}
-            height={32}
-            className="h-8 w-8 object-contain"
+            width={44}
+            height={44}
+            className="mast-logo"
             priority
           />
-          <div>
-            <p className="text-lg font-black uppercase leading-tight tracking-tighter text-fg">
-              The Invisible Panchos
-            </p>
-            <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[1px] text-gold">
-              Mission Log
-              <span className="terminal-blink font-mono text-red-500">
-                TRANSMITTING
-              </span>
-            </p>
-          </div>
         </Link>
-        <nav className="flex items-center gap-6 text-sm font-bold uppercase tracking-[1.4px] text-fg">
-          <Link href="/" className="hover:text-gold transition-colors">
-            Dispatches
-          </Link>
-          <a
-            href="https://theinvisiblepanchos.com"
-            className="hover:text-gold transition-colors"
-          >
-            Base
-          </a>
-        </nav>
-      </div>
-    </header>
+        <Link href="/" className="word">
+          <b>The Invisible Panchos</b>
+          <span>
+            Mission Log
+            <i className="terminal-blink">Transmitting</i>
+          </span>
+        </Link>
+        <a href="#subscribe" className="cta mast-cta">
+          Subscribe
+        </a>
+      </header>
+      <nav className="tabs">
+        <Link href="/">Dispatches</Link>
+        <a href="https://theinvisiblepanchos.com">Base</a>
+      </nav>
+    </>
   );
 }

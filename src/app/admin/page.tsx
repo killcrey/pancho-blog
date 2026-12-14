@@ -25,6 +25,12 @@ export default async function AdminDashboard() {
     <div className="flex flex-1 flex-col">
       <AdminHeader title="Mission Command" subtitle={user.email}>
         <Link
+          href="/admin/memo"
+          className="rounded border border-gold px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold transition-colors hover:bg-gold hover:text-black sm:px-3 sm:text-xs sm:tracking-widest"
+        >
+          Record memo
+        </Link>
+        <Link
           href="/admin/new"
           className="rounded border border-gold bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-gold transition-colors hover:bg-gold hover:text-black sm:px-3 sm:text-xs sm:tracking-widest"
         >

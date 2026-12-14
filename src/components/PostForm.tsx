@@ -197,13 +197,14 @@ export function PostForm({ userId, initialPost }: Props) {
     e.preventDefault();
     setError(null);
 
-    if (images.length === 0) {
-      setError("At least one image is required.");
+    // A voice memo (audio only) needs neither a photo nor text.
+    if (images.length === 0 && !audioUrl) {
+      setError("Add at least one image, or audio.");
       return;
     }
 
     const plainTextContent = content.replace(/<[^>]*>/g, "").trim();
-    if (!plainTextContent) {
+    if (!plainTextContent && !(audioUrl && images.length === 0)) {
       setError("Content is required.");
       return;
     }
@@ -289,8 +290,8 @@ export function PostForm({ userId, initialPost }: Props) {
 
         <div>
           <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest text-gold">
-            Images ({images.length}/{MAX_IMAGES}, at least 1 required — shown
-            as a carousel above the text)
+            Images ({images.length}/{MAX_IMAGES}, optional for audio posts —
+            shown as a carousel above the text)
           </label>
 
           {images.length > 0 && (

@@ -2,7 +2,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { createPublicClient } from "@/lib/supabase/public";
 import { SiteHeader } from "@/components/SiteHeader";
-import { ShareButton } from "@/components/ShareButton";
+import { PostRow } from "@/components/PostRow";
+import { SubscribeForm } from "@/components/SubscribeForm";
+import { excerpt } from "@/lib/excerpt";
+import { formatDate } from "@/lib/date";
 import type { Post } from "@/lib/types";
 
 export const revalidate = 60;
@@ -20,72 +23,61 @@ async function getPublishedPosts(): Promise<Post[]> {
 
 export default async function Home() {
   const posts = await getPublishedPosts();
+  // The large slot needs a photo; memos stay in the list.
+  const featured = posts.find((post) => post.images.length > 0);
+  const rest = posts.filter((post) => post !== featured);
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="sheet">
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-12">
-        {posts.length === 0 ? (
-          <p className="py-24 text-center text-sm uppercase tracking-widest text-muted">
-            No transmissions yet. Check back soon.
-          </p>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
-            {posts.map((post) => (
-              <div
-                key={post.id}
-                className="relative transition-transform hover:-translate-y-1"
-              >
-              <div className="absolute right-2 top-2 z-10">
-                <ShareButton
-                  slug={post.slug}
-                  title={post.title}
-                  imageUrl={post.images[0] ?? null}
-                  createdAt={post.created_at}
-                  author={post.author}
-                  variant="icon"
-                />
+      <main>
+        {featured && (
+          <Link href={`/posts/${featured.slug}`} className="feature">
+            <div className="shot">
+              <Image
+                src={featured.images[0]}
+                alt=""
+                fill
+                priority
+                className="object-cover"
+                sizes="(max-width: 760px) 100vw, 580px"
+              />
+            </div>
+            <div className="feature-text">
+              <h1>{featured.title}</h1>
+              <p className="dek">{excerpt(featured.content)}</p>
+              <div className="meta">
+                <time dateTime={featured.created_at}>
+                  {formatDate(featured.created_at)}
+                </time>
+                {featured.author && <span>{featured.author}</span>}
               </div>
-              <Link
-                href={`/posts/${post.slug}`}
-                className="panel group flex h-full flex-col overflow-hidden rounded-lg"
-              >
-                <div className="relative aspect-square w-full overflow-hidden bg-panel-2">
-                  {post.images[0] ? (
-                    <Image
-                      src={post.images[0]}
-                      alt={post.title}
-                      fill
-                      className="object-cover transition-opacity group-hover:opacity-80"
-                      sizes="(max-width: 767px) 50vw, 25vw"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-center text-[10px] uppercase tracking-widest text-muted">
-                      No Signal
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-1 flex-col gap-1 p-3">
-                  <time
-                    dateTime={post.created_at}
-                    className="text-[10px] uppercase tracking-widest text-gold"
-                  >
-                    {new Date(post.created_at).toLocaleDateString("en-US", {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </time>
-                  <h2 className="text-sm font-semibold leading-snug text-fg group-hover:text-gold transition-colors">
-                    {post.title}
-                  </h2>
-                </div>
-              </Link>
-              </div>
-            ))}
-          </div>
+            </div>
+          </Link>
         )}
+
+        <div className="cols">
+          <section>
+            {posts.length === 0 && (
+              <p className="py-24 text-center text-muted">
+                No transmissions yet. Check back soon.
+              </p>
+            )}
+            {rest.map((post) => (
+              <PostRow key={post.id} post={post} />
+            ))}
+          </section>
+          <aside className="rail" id="subscribe">
+            <Image src="/panchosspacelogo.png" alt="" width={56} height={56} />
+            <h3>Mission Log</h3>
+            <p>
+              Dispatches from KILLcRey and Gene Flo. Underground Chicano hip-hop
+              from San Diego, Sector 619.
+            </p>
+            <SubscribeForm />
+          </aside>
+        </div>
       </main>
     </div>
   );

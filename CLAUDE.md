@@ -16,7 +16,9 @@ Official blog for The Invisible Panchos (KILLcRey & Gene Flo, underground Chican
 ```
 src/
   app/
-    page.tsx                    home — published posts grid, 4-col @md, 2-col mobile
+    page.tsx                    home — publication layout: featured post, list of rows, subscribe rail
+    api/subscribe/route.ts      blog signups → main site's add-comms-contact function (shared Resend audience)
+    admin/memo/page.tsx         in-browser voice memo recorder (MemoRecorder: Opus 32 kbps, 3 min cap, ~0.25 MB/min; publishes a post with audio only, length kept in the filename as `-42s`)
     layout.tsx                  root metadata, site-wide Blog+MusicGroup JSON-LD
     globals.css                 all design tokens + custom CSS (no separate config file)
     robots.ts / sitemap.ts      generated routes
@@ -63,7 +65,7 @@ No test command. No `tailwind.config.js` — theme edits go in `globals.css`.
 - **State**: no global state lib. Local `useState`/`useEffect` per component. Forms are uncontrolled where it matters (`contentEditable` body synced to state only on `input`/`blur`, never re-driven by React render, to avoid cursor jumps).
 - **Data fetching**: server components query Supabase directly (`await createClient()` from `lib/supabase/server`). Client mutations (`PostForm`, `DeletePostButton`, `SignOutButton`) use `lib/supabase/client` + `router.refresh()`. No API route layer for CRUD.
 - **Auth model**: RLS is **not** per-user. Any authenticated user can read/update/delete **any** post — logins are shared/rotated between band members by design. Don't reintroduce `auth.uid() = user_id` scoping on admin queries or policies.
-- **Media model**: posts have `images text[]` (max 10, enforced client-side via `MAX_IMAGES` in `PostForm.tsx`, ≥1 required), `audio_url text`, `video_url text` — all optional except images. These render as a fixed block *above* the content body (carousel → video → audio → text), never inline in content. Content itself never contains media markup — no Markdown image syntax, no raw `<img>`/`<iframe>` typed by the admin.
+- **Media model**: posts have `images text[]` (max 10, enforced client-side via `MAX_IMAGES` in `PostForm.tsx`; ≥1 required unless the post has audio), `audio_url text`, `video_url text` — all optional except images. These render as a fixed block *above* the content body (carousel → video → audio → text), never inline in content. Content itself never contains media markup — no Markdown image syntax, no raw `<img>`/`<iframe>` typed by the admin.
 - **Images**: any new large static asset goes through `sharp` (resize + recompress) before landing in `public/` — see git history for the compression pass.
 
 ## Deployment Protocol

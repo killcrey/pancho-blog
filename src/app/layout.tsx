@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
-import { Rajdhani } from "next/font/google";
+import { Rajdhani, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 
 const rajdhani = Rajdhani({
   variable: "--font-rajdhani",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
+});
+
+const serif = Source_Serif_4({
+  variable: "--font-serif-read",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://blog.theinvisiblepanchos.com";
@@ -64,7 +70,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${rajdhani.variable} h-full antialiased`}
+      className={`${rajdhani.variable} ${serif.variable} h-full antialiased`}
     >
       <body className="bg-panchos min-h-full flex flex-col">
         <script

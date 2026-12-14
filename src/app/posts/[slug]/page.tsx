@@ -5,6 +5,11 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ImageCarousel } from "@/components/ImageCarousel";
 import { ShareButton } from "@/components/ShareButton";
+import { AudioPlayer } from "@/components/AudioPlayer";
+import { PostRow } from "@/components/PostRow";
+import { SubscribeForm } from "@/components/SubscribeForm";
+import { excerpt } from "@/lib/excerpt";
+import { formatDate } from "@/lib/date";
 import { getVideoEmbedUrl } from "@/lib/embed";
 import { sanitizePostContent } from "@/lib/sanitize";
 import type { Post } from "@/lib/types";
@@ -36,6 +41,18 @@ async function getPost(slug: string): Promise<Post | null> {
   return data ? { ...data, images: data.images ?? [], author: data.author ?? null } : null;
 }
 
+async function getRecentPosts(exceptId: string): Promise<Post[]> {
+  const { data } = await createPublicClient()
+    .from("posts")
+    .select("*")
+    .eq("is_published", true)
+    .neq("id", exceptId)
+    .order("created_at", { ascending: false })
+    .limit(3);
+
+  return (data ?? []).map((post) => ({ ...post, images: post.images ?? [] }));
+}
+
 export async function generateMetadata({
   params,
 }: Props): Promise<Metadata> {
@@ -50,7 +67,7 @@ export async function generateMetadata({
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .slice(0, 160)
-    .trim();
+    .trim() || "Voice memo from The Invisible Panchos.";
 
   return {
     title: post.title,
@@ -82,6 +99,11 @@ export default async function PostPage({ params }: Props) {
     notFound();
   }
 
+  const related = await getRecentPosts(post.id);
+  // No standfirst when it would only repeat a very short body.
+  const first = excerpt(post.content);
+  const summary =
+    first.length < 90 && first === excerpt(post.content, 100000) ? "" : first;
   const videoEmbedUrl = post.video_url ? getVideoEmbedUrl(post.video_url) : null;
 
   const siteUrl =
@@ -107,37 +129,38 @@ export default async function PostPage({ params }: Props) {
   };
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="sheet">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(postJsonLd) }}
       />
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-12">
-        <article className="panel rounded-lg p-6 sm:p-10">
-          <header className="mb-8">
-            <time
-              dateTime={post.created_at}
-              className="text-xs uppercase tracking-widest text-gold"
-            >
-              {new Date(post.created_at).toLocaleDateString("en-US", {
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
-            </time>
-            <h1 className="text-glow mt-2 text-3xl font-semibold leading-tight sm:text-4xl">
-              {post.title}
-            </h1>
-            {post.author && (
-              <p className="mt-1 text-xs uppercase tracking-widest text-muted">
-                by {post.author}
-              </p>
-            )}
-          </header>
+      <main>
+        <article className="post">
+          <h1>{post.title}</h1>
+          {summary && <p className="dek">{summary}</p>}
 
-          <div className="mb-8 space-y-4">
+          <div className="byline">
+            <span className="avatar" aria-hidden="true">
+              {(post.author || "P").charAt(0).toUpperCase()}
+            </span>
+            <span>
+              {post.author || "The Invisible Panchos"}
+              <time dateTime={post.created_at}>{formatDate(post.created_at)}</time>
+            </span>
+          </div>
+          <div className="tools">
+            <ShareButton
+              slug={post.slug}
+              title={post.title}
+              imageUrl={post.images[0] ?? null}
+              createdAt={post.created_at}
+              author={post.author}
+            />
+          </div>
+
+          <div className="mb-7 space-y-4 empty:hidden">
             {post.images.length > 0 && (
               <ImageCarousel images={post.images} alt={post.title} />
             )}
@@ -154,32 +177,31 @@ export default async function PostPage({ params }: Props) {
             )}
 
             {post.audio_url && (
-              <audio controls src={post.audio_url} className="w-full" />
+              <AudioPlayer src={post.audio_url} label={post.title} />
             )}
           </div>
 
           <div
-            className="prose-panchos"
+            className="prose-panchos article-body"
             dangerouslySetInnerHTML={{
               __html: sanitizePostContent(post.content),
             }}
           />
 
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-muted hover:text-gold transition-colors"
-            >
-              ← Back to Dispatches
-            </Link>
-            <ShareButton
-              slug={post.slug}
-              title={post.title}
-              imageUrl={post.images[0] ?? null}
-              createdAt={post.created_at}
-              author={post.author}
-            />
+          <div className="sub-box" id="subscribe">
+            <p>Get the next dispatch in your inbox.</p>
+            <SubscribeForm />
           </div>
+
+          {related.map((other) => (
+            <PostRow key={other.id} post={other} />
+          ))}
+
+          <p className="mt-8 text-center">
+            <Link href="/" className="more">
+              All dispatches
+            </Link>
+          </p>
         </article>
       </main>
     </div>
