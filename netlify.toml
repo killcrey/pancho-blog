@@ -1,5 +1,7 @@
 [build]
-  command = "npm run build"
+  # Turbopack's cache records env values (RESEND_API_KEY), which fails Netlify's
+  # secrets scan. Drop the cache rather than hide it from the scanner.
+  command = "npm run build && rm -rf .next/cache"
   publish = ".next"
 
 [[plugins]]
