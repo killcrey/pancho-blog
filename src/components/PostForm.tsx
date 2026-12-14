@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/compressImage";
 import { revalidatePublicPages } from "@/app/actions";
 import type { Post } from "@/lib/types";
+import { AudioPlayer } from "@/components/AudioPlayer";
+import { VoiceRecorder, uploadTake, type Take } from "@/components/VoiceRecorder";
 
 const MAX_IMAGES = 10;
 
@@ -69,7 +71,16 @@ export function PostForm({ userId, initialPost }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [recorderOpen, setRecorderOpen] = useState(false);
+  const [take, setTake] = useState<Take | null>(null);
+
   const contentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (take) URL.revokeObjectURL(take.url);
+    };
+  }, [take]);
 
   useEffect(() => {
     if (contentRef.current && initialPost?.content) {
@@ -193,9 +204,36 @@ export function PostForm({ userId, initialPost }: Props) {
     }
   }
 
+  function closeRecorder() {
+    setTake(null);
+    setRecorderOpen(false);
+  }
+
+  // Uploaded only once kept, so discarded takes don't use up storage.
+  async function useRecording() {
+    if (!take) return;
+    setUploading(true);
+    setError(null);
+
+    try {
+      setAudioUrl((await uploadTake(supabase, userId, take)).url);
+      closeRecorder();
+      setNotice("Recording added.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (recorderOpen) {
+      setError("Use or discard your recording first.");
+      return;
+    }
 
     // A voice memo (audio only) needs neither a photo nor text.
     if (images.length === 0 && !audioUrl) {
@@ -375,8 +413,64 @@ export function PostForm({ userId, initialPost }: Props) {
               className="min-w-0 flex-1 rounded border border-border bg-panel-2 px-3 py-1.5 text-xs text-fg outline-none focus:border-gold"
             />
           </div>
-          {audioUrl && (
-            <audio controls src={audioUrl} className="mt-3 w-full" />
+          {!recorderOpen && (
+            <button
+              type="button"
+              onClick={() => setRecorderOpen(true)}
+              disabled={uploading}
+              className="mt-3 rounded border border-gold px-3 py-1.5 text-xs uppercase tracking-widest text-gold hover:bg-gold hover:text-black disabled:opacity-40"
+            >
+              Record memo
+            </button>
+          )}
+
+          {recorderOpen && (
+            <div className="mt-3 space-y-3 rounded border border-border p-4 text-center">
+              {take ? (
+                <>
+                  <AudioPlayer
+                    key={take.url}
+                    src={take.url}
+                    label="your recording"
+                    seconds={take.seconds}
+                  />
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={useRecording}
+                      disabled={uploading}
+                      className="cta disabled:opacity-50"
+                    >
+                      {uploading ? "Adding…" : "Use this recording"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTake(null)}
+                      disabled={uploading}
+                      className="text-sm text-muted hover:text-gold"
+                    >
+                      Record again
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <VoiceRecorder onDone={setTake} />
+              )}
+              <button
+                type="button"
+                onClick={closeRecorder}
+                disabled={uploading}
+                className="text-xs uppercase tracking-widest text-muted hover:text-gold"
+              >
+                Cancel recording
+              </button>
+            </div>
+          )}
+
+          {audioUrl && !recorderOpen && (
+            <div className="mt-3">
+              <AudioPlayer key={audioUrl} src={audioUrl} label="post audio" />
+            </div>
           )}
         </div>
 

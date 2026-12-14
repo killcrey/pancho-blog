@@ -1,27 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { revalidatePublicPages } from "@/app/actions";
 import { AudioPlayer } from "@/components/AudioPlayer";
-
-const MAX_SECONDS = 180;
-// Opus first: it honors the low bitrate. Chrome's AAC ignores it and records
-// about three times larger. AAC is the fallback for phones without Opus.
-const TYPES = [
-  "audio/webm;codecs=opus",
-  "audio/mp4;codecs=mp4a.40.2",
-  "audio/mp4",
-];
-
-type Take = { blob: Blob; url: string };
+import {
+  VoiceRecorder,
+  clockText,
+  uploadTake,
+  type Take,
+} from "@/components/VoiceRecorder";
 
 export function MemoRecorder({ userId }: { userId: string }) {
   const router = useRouter();
-  const recorder = useRef<MediaRecorder | null>(null);
-  const [recording, setRecording] = useState(false);
-  const [seconds, setSeconds] = useState(0);
   const [take, setTake] = useState<Take | null>(null);
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
@@ -29,65 +21,10 @@ export function MemoRecorder({ userId }: { userId: string }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!recording) return;
-    const started = Date.now();
-    const timer = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - started) / 1000);
-      setSeconds(Math.min(elapsed, MAX_SECONDS));
-      if (elapsed >= MAX_SECONDS && recorder.current?.state === "recording") {
-        recorder.current.stop();
-      }
-    }, 250);
-    return () => clearInterval(timer);
-  }, [recording]);
-
-  useEffect(() => {
     return () => {
       if (take) URL.revokeObjectURL(take.url);
     };
   }, [take]);
-
-  // Release the microphone if the page is left mid-recording.
-  useEffect(() => {
-    return () => {
-      recorder.current?.stream.getTracks().forEach((track) => track.stop());
-    };
-  }, []);
-
-  async function start() {
-    setError("");
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, noiseSuppression: true },
-      });
-      const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
-      const rec = new MediaRecorder(stream, {
-        mimeType,
-        audioBitsPerSecond: 32000,
-      });
-      const chunks: Blob[] = [];
-      rec.ondataavailable = (e) => chunks.push(e.data);
-      rec.onstop = () => {
-        stream.getTracks().forEach((track) => track.stop());
-        const blob = new Blob(chunks, {
-          type: (rec.mimeType || mimeType || "audio/webm").split(";")[0],
-        });
-        setTake({ blob, url: URL.createObjectURL(blob) });
-        setRecording(false);
-      };
-      recorder.current = rec;
-      setTake(null);
-      setSeconds(0);
-      rec.start();
-      setRecording(true);
-    } catch {
-      setError("Couldn't use the microphone. Allow it for this site, then try again.");
-    }
-  }
-
-  function stop() {
-    if (recorder.current?.state === "recording") recorder.current.stop();
-  }
 
   async function publish(e: React.FormEvent) {
     e.preventDefault();
@@ -96,19 +33,11 @@ export function MemoRecorder({ userId }: { userId: string }) {
     setError("");
 
     const supabase = createClient();
-    const id = crypto.randomUUID();
-    const ext = take.blob.type === "audio/mp4" ? "m4a" : "webm";
-    // The length goes in the name: recorded files often don't report it.
-    const path = `${userId}/${id}-${seconds}s.${ext}`;
-
-    const upload = await supabase.storage
-      .from("blog-media")
-      .upload(path, take.blob, {
-        contentType: take.blob.type,
-        cacheControl: "2592000",
-      });
-    if (upload.error) {
-      setError(upload.error.message);
+    let uploaded: { path: string; url: string };
+    try {
+      uploaded = await uploadTake(supabase, userId, take);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed.");
       setSaving(false);
       return;
     }
@@ -119,17 +48,16 @@ export function MemoRecorder({ userId }: { userId: string }) {
       .replace(/^-|-$/g, "");
     const { error: saveError } = await supabase.from("posts").insert({
       title: title.trim(),
-      slug: `${base || "memo"}-${id.slice(0, 6)}`,
+      slug: `${base || "memo"}-${crypto.randomUUID().slice(0, 6)}`,
       content: "",
       images: [],
-      audio_url: supabase.storage.from("blog-media").getPublicUrl(path).data
-        .publicUrl,
+      audio_url: uploaded.url,
       author: author.trim() || null,
       is_published: true,
       user_id: userId,
     });
     if (saveError) {
-      await supabase.storage.from("blog-media").remove([path]);
+      await supabase.storage.from("blog-media").remove([uploaded.path]);
       setError(saveError.message);
       setSaving(false);
       return;
@@ -140,42 +68,25 @@ export function MemoRecorder({ userId }: { userId: string }) {
     router.refresh();
   }
 
-  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const field =
     "w-full rounded border border-border bg-panel-2 px-3 py-3 text-base text-fg outline-none focus:border-gold";
 
   return (
     <div className="space-y-4 text-center">
-      <p className="text-muted">
-        {recording
-          ? "Recording. Tap to stop."
-          : take
-            ? "Listen back, name it, publish."
-            : "Up to 3 minutes. Tap to start."}
-      </p>
+      {!take && <VoiceRecorder onDone={setTake} />}
 
-      {(recording || !take) && (
-        <>
-          <p className="text-6xl font-bold tabular-nums">{clock}</p>
-          <button
-            type="button"
-            onClick={recording ? stop : start}
-            aria-label={recording ? "Stop recording" : "Start recording"}
-            className={recording ? "rec-btn rec-on" : "rec-btn"}
-          />
-        </>
-      )}
-
-      {!recording && take && (
+      {take && (
         <form onSubmit={publish} className="space-y-3">
+          <p className="text-muted">Listen back, name it, publish.</p>
           <AudioPlayer
             key={take.url}
             src={take.url}
             label="your recording"
-            seconds={seconds}
+            seconds={take.seconds}
           />
           <p className="text-sm text-muted">
-            {clock}, {Math.max(1, Math.round(take.blob.size / 1024))} KB
+            {clockText(take.seconds)},{" "}
+            {Math.max(1, Math.round(take.blob.size / 1024))} KB
           </p>
           <input
             required
@@ -197,10 +108,7 @@ export function MemoRecorder({ userId }: { userId: string }) {
           </button>
           <button
             type="button"
-            onClick={() => {
-              setTake(null);
-              setSeconds(0);
-            }}
+            onClick={() => setTake(null)}
             disabled={saving}
             className="text-muted hover:text-gold"
           >
