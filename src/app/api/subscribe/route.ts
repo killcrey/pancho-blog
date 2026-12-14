@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { welcomeEmail } from "@/lib/welcomeEmail";
 
 // Forwards blog signups to the main site's function, which adds them to the
@@ -24,11 +26,12 @@ function limited(ip: string) {
 }
 
 // Without RESEND_API_KEY signups still work; they just get no welcome email.
-async function alreadyListed(key: string, email: string) {
+// Only a clear "not found" counts as new: any other answer sends nothing.
+async function isNewContact(key: string, email: string) {
   const res = await fetch(`${CONTACTS}/${encodeURIComponent(email)}`, {
     headers: { Authorization: `Bearer ${key}` },
   });
-  return res.ok;
+  return res.status === 404;
 }
 
 async function sendWelcome(key: string, email: string) {
@@ -37,6 +40,8 @@ async function sendWelcome(key: string, email: string) {
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
+      // Two signups at once still produce one email.
+      "Idempotency-Key": `welcome-${createHash("sha256").update(email.toLowerCase()).digest("hex")}`,
     },
     body: JSON.stringify({ ...welcomeEmail, to: email }),
   });
@@ -59,7 +64,7 @@ export async function POST(request: Request) {
 
   const key = process.env.RESEND_API_KEY;
   // Checked before adding, so signing up twice doesn't send it twice.
-  const known = key ? await alreadyListed(key, email).catch(() => false) : false;
+  const isNew = key ? await isNewContact(key, email).catch(() => false) : false;
 
   try {
     const res = await fetch(ENDPOINT, {
@@ -67,10 +72,13 @@ export async function POST(request: Request) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });
-    if (res.ok && key && !known) {
-      // A failed email must not fail the signup.
-      await sendWelcome(key, email).catch((err) =>
-        console.error("Welcome email failed", err),
+    if (res.ok && key && isNew) {
+      // Sent after the reply, so response time doesn't reveal who is listed
+      // and a failed email can't fail the signup.
+      after(() =>
+        sendWelcome(key, email).catch((err) =>
+          console.error("Welcome email failed", err),
+        ),
       );
     }
     return Response.json({ ok: res.ok }, { status: res.ok ? 200 : 502 });
