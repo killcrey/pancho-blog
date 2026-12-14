@@ -1,7 +1,12 @@
+import { welcomeEmail } from "@/lib/welcomeEmail";
+
 // Forwards blog signups to the main site's function, which adds them to the
 // shared Resend audience. Server-side because that function sends no CORS.
 const ENDPOINT =
   "https://theinvisiblepanchos.com/.netlify/functions/add-comms-contact";
+
+// The shared "The Invisible Panchos" list (an id, not a secret).
+const CONTACTS = "https://api.resend.com/audiences/ec61f6e7-6a07-476f-b7ce-d88df251a8ff/contacts";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const WINDOW_MS = 10 * 60 * 1000;
@@ -18,6 +23,26 @@ function limited(ip: string) {
   return recent.length > LIMIT;
 }
 
+// Without RESEND_API_KEY signups still work; they just get no welcome email.
+async function alreadyListed(key: string, email: string) {
+  const res = await fetch(`${CONTACTS}/${encodeURIComponent(email)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  return res.ok;
+}
+
+async function sendWelcome(key: string, email: string) {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ ...welcomeEmail, to: email }),
+  });
+  if (!res.ok) console.error("Welcome email refused", res.status);
+}
+
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === "string" ? body.email.trim() : "";
@@ -32,12 +57,22 @@ export async function POST(request: Request) {
     "unknown";
   if (limited(ip)) return Response.json({ ok: false }, { status: 429 });
 
+  const key = process.env.RESEND_API_KEY;
+  // Checked before adding, so signing up twice doesn't send it twice.
+  const known = key ? await alreadyListed(key, email).catch(() => false) : false;
+
   try {
     const res = await fetch(ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),
     });
+    if (res.ok && key && !known) {
+      // A failed email must not fail the signup.
+      await sendWelcome(key, email).catch((err) =>
+        console.error("Welcome email failed", err),
+      );
+    }
     return Response.json({ ok: res.ok }, { status: res.ok ? 200 : 502 });
   } catch {
     return Response.json({ ok: false }, { status: 502 });
