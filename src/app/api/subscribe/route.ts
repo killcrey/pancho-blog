@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === "string" ? body.email.trim() : "";
 
-  if (body?.website) return Response.json({ ok: true });
+  if (body?.trap) return Response.json({ ok: true });
   if (email.length > 254 || !EMAIL.test(email)) {
     return Response.json({ ok: false }, { status: 400 });
   }

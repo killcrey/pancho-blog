@@ -4,7 +4,7 @@ import { useState } from "react";
 
 export function SubscribeForm() {
   const [email, setEmail] = useState("");
-  const [website, setWebsite] = useState("");
+  const [trap, setTrap] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
 
   async function submit(e: React.FormEvent) {
@@ -14,7 +14,7 @@ export function SubscribeForm() {
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, website }),
+        body: JSON.stringify({ email, trap }),
       });
       setState(res.ok ? "done" : "error");
     } catch {
@@ -40,9 +40,11 @@ export function SubscribeForm() {
         {/* Bot trap: people never see or fill this. */}
         <input
           type="text"
-          name="website"
-          value={website}
-          onChange={(e) => setWebsite(e.target.value)}
+          name="hp_leave_blank"
+          data-1p-ignore
+          data-lpignore="true"
+          value={trap}
+          onChange={(e) => setTrap(e.target.value)}
           tabIndex={-1}
           autoComplete="off"
           aria-hidden="true"
