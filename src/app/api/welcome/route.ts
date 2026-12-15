@@ -9,6 +9,18 @@ import { welcomeEmail } from "@/lib/welcomeEmail";
 const CONTACTS = "https://api.resend.com/audiences/ec61f6e7-6a07-476f-b7ce-d88df251a8ff/contacts";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const FRESH_MS = 10 * 60 * 1000;
+const LIMIT = 5; // per visitor per FRESH_MS
+// Per server instance only: slows abuse of the Resend key, not a guarantee.
+const hits = new Map<string, number[]>();
+
+function limited(ip: string) {
+  const now = Date.now();
+  if (hits.size > 1000) hits.clear();
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < FRESH_MS);
+  recent.push(now);
+  hits.set(ip, recent);
+  return recent.length > LIMIT;
+}
 
 async function welcomeIfNew(key: string, email: string) {
   const auth = { Authorization: `Bearer ${key}` };
@@ -42,6 +54,12 @@ export async function POST(request: Request) {
   if (email.length > 254 || !EMAIL.test(email)) {
     return Response.json({ ok: false }, { status: 400 });
   }
+
+  const ip =
+    request.headers.get("x-nf-client-connection-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0] ??
+    "unknown";
+  if (limited(ip)) return Response.json({ ok: false }, { status: 429 });
 
   const key = process.env.RESEND_API_KEY;
   // Same reply either way, sent first, so it says nothing about the list.
