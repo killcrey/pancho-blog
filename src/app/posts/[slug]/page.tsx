@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createPublicClient } from "@/lib/supabase/public";
 import { SiteHeader } from "@/components/SiteHeader";
-import { ImageCarousel } from "@/components/ImageCarousel";
+import { PostBody } from "@/components/PostBody";
+import { layoutPost } from "@/lib/layoutPost";
 import { ShareButton } from "@/components/ShareButton";
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { PostRow } from "@/components/PostRow";
@@ -100,6 +101,10 @@ export default async function PostPage({ params }: Props) {
   }
 
   const related = await getRecentPosts(post.id);
+  const segments = layoutPost(
+    sanitizePostContent(post.content),
+    post.images.length,
+  );
   // No standfirst when it would only repeat a very short body.
   const first = excerpt(post.content);
   const summary =
@@ -160,33 +165,24 @@ export default async function PostPage({ params }: Props) {
             />
           </div>
 
-          <div className="mb-7 space-y-4 empty:hidden">
-            {post.images.length > 0 && (
-              <ImageCarousel images={post.images} alt={post.title} />
-            )}
+          <PostBody images={post.images} alt={post.title} segments={segments}>
+            <div className="mb-7 space-y-4 empty:hidden">
+              {videoEmbedUrl && (
+                <div className="media-video-wrap">
+                  <iframe
+                    src={videoEmbedUrl}
+                    title={post.title}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                </div>
+              )}
 
-            {videoEmbedUrl && (
-              <div className="media-video-wrap">
-                <iframe
-                  src={videoEmbedUrl}
-                  title={post.title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                />
-              </div>
-            )}
-
-            {post.audio_url && (
-              <AudioPlayer src={post.audio_url} label={post.title} />
-            )}
-          </div>
-
-          <div
-            className="prose-panchos article-body"
-            dangerouslySetInnerHTML={{
-              __html: sanitizePostContent(post.content),
-            }}
-          />
+              {post.audio_url && (
+                <AudioPlayer src={post.audio_url} label={post.title} />
+              )}
+            </div>
+          </PostBody>
 
           <div className="sub-box" id="subscribe">
             <p>Get the next dispatch in your inbox.</p>

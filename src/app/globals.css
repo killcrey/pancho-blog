@@ -199,6 +199,12 @@ body {
 .sub-box { border-block: 1px solid var(--line); text-align: center; padding: 30px 0; margin-top: 36px; scroll-margin-top: 60px; }
 .sub-box > p { font-family: var(--read); color: var(--color-muted); margin-bottom: 14px; }
 .sub-box .signup { max-width: 400px; margin: 0 auto; }
+.post-pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 22px 0 28px; }
+.tools + .post-pics { margin-top: 0; }
+.post-pic { display: block; min-width: 0; cursor: zoom-in; }
+.post-pic:only-child, .post-pic:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.post-pic img { display: block; width: 100%; height: auto; aspect-ratio: auto 4 / 3; max-height: 80vh; object-fit: contain; border-radius: 6px; background: var(--color-panel-2); }
+.post-pic:not(:only-child):not(:last-child:nth-child(odd)) img { height: 100%; aspect-ratio: 1; object-fit: cover; }
 .more { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 10px 22px; font-weight: 700; }
 
 .player { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 18px 8px 8px; background: var(--color-panel-2); }

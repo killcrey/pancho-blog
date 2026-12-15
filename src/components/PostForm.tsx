@@ -71,6 +71,7 @@ export function PostForm({ userId, initialPost }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [dragged, setDragged] = useState<number | null>(null);
   const [recorderOpen, setRecorderOpen] = useState(false);
   const [take, setTake] = useState<Take | null>(null);
 
@@ -166,6 +167,16 @@ export function PostForm({ userId, initialPost }: Props) {
 
   function removeImage(index: number) {
     setImages((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  // The order here is the order on the page; the first is the cover.
+  function moveImage(from: number, to: number) {
+    setImages((prev) => {
+      if (to < 0 || to >= prev.length || from === to) return prev;
+      const next = [...prev];
+      next.splice(to, 0, ...next.splice(from, 1));
+      return next;
+    });
   }
 
   function handleAddImageLink() {
@@ -323,33 +334,80 @@ export function PostForm({ userId, initialPost }: Props) {
 
       <div className="panel space-y-5 rounded-lg p-4">
         <p className="text-xs font-semibold uppercase tracking-widest text-gold">
-          Media (shown above the text)
+          Media
         </p>
 
         <div>
           <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest text-gold">
             Images ({images.length}/{MAX_IMAGES}, optional for audio posts —
-            shown as a carousel above the text)
+            spread down the page)
           </label>
+
+          {images.length > 1 && (
+            <p className="mb-3 text-xs text-muted">
+              Pictures appear on the page in this order. The first is the cover.
+              Use the arrows, or drag on a computer.
+            </p>
+          )}
 
           {images.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-3">
               {images.map((url, i) => (
-                <div key={url + i} className="relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={url}
-                    alt={`Image ${i + 1}`}
-                    className="h-20 w-20 rounded border border-border object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeImage(i)}
-                    aria-label={`Remove image ${i + 1}`}
-                    className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-panel text-[10px] text-fg hover:border-red-400 hover:text-red-400"
-                  >
-                    ×
-                  </button>
+                <div
+                  key={url + i}
+                  draggable
+                  onDragStart={() => setDragged(i)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragged !== null) moveImage(dragged, i);
+                    setDragged(null);
+                  }}
+                  onDragEnd={() => setDragged(null)}
+                  className={`w-24 cursor-move ${dragged === i ? "opacity-40" : ""}`}
+                >
+                  <div className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={url}
+                      alt={`Image ${i + 1}`}
+                      draggable={false}
+                      className="h-24 w-24 rounded border border-border object-cover"
+                    />
+                    <span className="absolute bottom-1 left-1 rounded bg-black/80 px-1.5 text-[10px] text-fg">
+                      {i === 0 ? "Cover" : i + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeImage(i)}
+                      aria-label={`Remove image ${i + 1}`}
+                      className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-panel text-xs text-fg hover:border-red-400 hover:text-red-400"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  {images.length > 1 && (
+                    <div className="mt-1 flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => moveImage(i, i - 1)}
+                        disabled={i === 0}
+                        aria-label={`Move image ${i + 1} earlier`}
+                        className="h-8 flex-1 rounded border border-border text-fg hover:border-gold hover:text-gold disabled:opacity-30"
+                      >
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveImage(i, i + 1)}
+                        disabled={i === images.length - 1}
+                        aria-label={`Move image ${i + 1} later`}
+                        className="h-8 flex-1 rounded border border-border text-fg hover:border-gold hover:text-gold disabled:opacity-30"
+                      >
+                        →
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
