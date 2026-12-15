@@ -17,7 +17,7 @@ Official blog for The Invisible Panchos (KILLcRey & Gene Flo, underground Chican
 src/
   app/
     page.tsx                    home — publication layout: featured post, list of rows, subscribe rail
-    api/subscribe/route.ts      blog signups → main site's add-comms-contact function (shared Resend audience)
+    api/welcome/route.ts        welcome email for just-added addresses (needs RESEND_API_KEY). SubscribeForm calls the main site's add-comms-contact from the browser (source "blog") — never proxy it (shared rate limit); localhost signups add real contacts
     admin/memo/page.tsx         in-browser voice memo recorder (MemoRecorder: Opus 32 kbps, 3 min cap, ~0.25 MB/min; publishes a post with audio only, length kept in the filename as `-42s`)
     layout.tsx                  root metadata, site-wide Blog+MusicGroup JSON-LD
     globals.css                 all design tokens + custom CSS (no separate config file)

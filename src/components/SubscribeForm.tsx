@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 
+// Called from the browser so each visitor gets their own rate limit.
+const LIST =
+  "https://theinvisiblepanchos.com/.netlify/functions/add-comms-contact";
+
 export function SubscribeForm() {
   const [email, setEmail] = useState("");
   const [trap, setTrap] = useState("");
@@ -11,11 +15,21 @@ export function SubscribeForm() {
     e.preventDefault();
     setState("busy");
     try {
-      const res = await fetch("/api/subscribe", {
+      const res = await fetch(LIST, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, trap }),
+        // "website" is the main site's name for the bot trap.
+        body: JSON.stringify({ email, source: "blog", website: trap }),
       });
+      if (res.ok && !trap) {
+        // Not awaited: a slow or failed email doesn't undo the signup.
+        fetch("/api/welcome", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+          keepalive: true,
+        }).catch(() => {});
+      }
       setState(res.ok ? "done" : "error");
     } catch {
       setState("error");
